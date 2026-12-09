@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>NeuroTwin-AI | Edge-AI Digital Twin</title>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; background: #0b1120; color: #e2e8f0; margin: 0; padding: 24px; }
+    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; padding-bottom: 16px; margin-bottom: 24px; }
+    .badge { padding: 6px 14px; border-radius: 20px; font-weight: 700; font-size: 13px; }
+    .HEALTHY { background: #064e3b; color: #34d399; }
+    .MODERATE { background: #78350f; color: #fbbf24; }
+    .HIGH, .CRITICAL { background: #7f1d1d; color: #f87171; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+    .card { background: #1e293b; border-radius: 12px; padding: 18px; border: 1px solid #334155; }
+    .card h4 { margin: 0 0 8px 0; color: #94a3b8; font-size: 13px; text-transform: uppercase; }
+    .val { font-size: 28px; font-weight: 700; color: #38bdf8; }
+    .main-grid { display: grid; grid-template-columns: 1.2fr 1.8fr; gap: 20px; }
+    .fft-bars { display: flex; align-items: flex-end; height: 120px; gap: 10px; padding-top: 16px; }
+    .bar { flex: 1; background: linear-gradient(180deg, #38bdf8, #0284c7); border-radius: 4px 4px 0 0; transition: height 0.3s; }
+    .sim-bar { margin-top: 24px; display: flex; gap: 10px; flex-wrap: wrap; }
+    button { background: #1e293b; color: #e2e8f0; border: 1px solid #475569; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    button:hover { background: #334155; border-color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h2 style="margin:0;">NeuroTwin-AI <span style="color:#38bdf8;font-size:15px;">| Edge-AI Digital Twin</span></h2>
+      <small style="color:#94a3b8;" id="meta">Node: NeuroTwin-Node-01 • INT8 Edge Inference: 3.4 ms</small>
+    </div>
+    <div id="statusBadge" class="badge HEALTHY">HEALTHY • 98%</div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><h4>Triaxial Vibration (RMS)</h4><div class="val" id="vib">0.14 g</div></div>
+    <div class="card"><h4>Acoustic Emission</h4><div class="val" id="aco">51.8 dB</div></div>
+    <div class="card"><h4>Clamp Current (SCT-013)</h4><div class="val" id="cur">2.41 A</div></div>
+    <div class="card"><h4>IR Casing Temp (MLX90614)</h4><div class="val" id="tmp">41.2 °C</div></div>
+  </div>
+
+  <div class="main-grid">
+    <div class="card">
+      <h4>Live FFT Harmonic Spectrum & RUL</h4>
+      <div class="fft-bars" id="fft"></div>
+      <p style="margin-top:16px;font-size:14px;color:#94a3b8;">
+        Autoencoder MSE: <strong id="mse" style="color:#fff;">0.0018</strong> &nbsp;|&nbsp;
+        Est. Remaining Useful Life (RUL): <strong id="rul" style="color:#34d399;">1420 hrs</strong>
+      </p>
+    </div>
+
+    <div class="card">
+      <h4>RAG Diagnostic Co-Pilot (OEM Manual Grounded)</h4>
+      <h3 id="faultTitle" style="margin:6px 0;color:#38bdf8;">Nominal Operating State</h3>
+      <p id="rootCause" style="color:#cbd5e1;font-size:14px;line-height:1.5;"></p>
+      <div style="background:#0f172a;padding:12px;border-radius:8px;border-left:4px solid #38bdf8;">
+        <strong style="font-size:12px;color:#94a3b8;">RECOMMENDED MAINTENANCE ACTION</strong>
+        <p id="actionText" style="margin:6px 0 0 0;font-size:14px;color:#f8fafc;"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="sim-bar">
+    <span style="align-self:center;color:#94a3b8;font-size:13px;">Live Fault Simulator (Before Hardware Arrives):</span>
+    <button onclick="inject('healthy')">Healthy Run</button>
+    <button onclick="inject('bearing')">Bearing Wear</button>
+    <button onclick="inject('imbalance')">Shaft Imbalance</button>
+    <button onclick="inject('overload')">Electrical Overload</button>
+    <button onclick="inject('thermal')">Thermal Stress</button>
+  </div>
+
+  <script>
+    const presets = {
+      healthy:   { vib_rms: 0.14, acoustic_db: 51.8, current_amp: 2.41, temp_c: 41.2, reconstruction_mse: 0.0018, edge_latency_ms: 3.4, fft_bins: [18, 8, 6, 4, 3, 2, 2, 2] },
+      bearing:   { vib_rms: 0.42, acoustic_db: 67.4, current_amp: 2.55, temp_c: 46.1, reconstruction_mse: 0.0245, edge_latency_ms: 3.6, fft_bins: [20, 12, 15, 22, 65, 88, 72, 40] },
+      imbalance: { vib_rms: 0.89, acoustic_db: 58.2, current_amp: 2.78, temp_c: 44.0, reconstruction_mse: 0.0390, edge_latency_ms: 3.5, fft_bins: [95, 35, 14, 8, 5, 4, 3, 2] },
+      overload:  { vib_rms: 0.31, acoustic_db: 59.0, current_amp: 4.15, temp_c: 50.8, reconstruction_mse: 0.0442, edge_latency_ms: 3.7, fft_bins: [25, 78, 30, 18, 12, 8, 5, 4] },
+      thermal:   { vib_rms: 0.21, acoustic_db: 57.5, current_amp: 2.82, temp_c: 64.6, reconstruction_mse: 0.0315, edge_latency_ms: 3.5, fft_bins: [22, 14, 10, 8, 6, 5, 4, 4] }
+    };
+
+    async function inject(type) {
+      await fetch('/api/telemetry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(presets[type])
+      });
+      refresh();
+    }
+
+    async function refresh() {
+      const res = await fetch('/api/state');
+      const data = await res.json();
+      const t = data.telemetry, d = data.diagnosis;
+      document.getElementById('vib').innerText = t.vib_rms.toFixed(2) + ' g';
+      document.getElementById('aco').innerText = t.acoustic_db.toFixed(1) + ' dB';
+      document.getElementById('cur').innerText = t.current_amp.toFixed(2) + ' A';
+      document.getElementById('tmp').innerText = t.temp_c.toFixed(1) + ' °C';
+      document.getElementById('mse').innerText = t.reconstruction_mse.toFixed(4);
+      document.getElementById('rul').innerText = d.rul_hours + ' hrs';
+      document.getElementById('meta').innerText = `Node: ${t.device_id} • INT8 Edge Inference: ${t.edge_latency_ms} ms`;
+
+      const badge = document.getElementById('statusBadge');
+      badge.className = 'badge ' + d.severity;
+      badge.innerText = `${d.severity} • ${data.health_score}%`;
+
+      document.getElementById('faultTitle').innerText = d.fault_title;
+      document.getElementById('rootCause').innerText = d.root_cause;
+      document.getElementById('actionText').innerText = d.action;
+
+      const fftDiv = document.getElementById('fft');
+      fftDiv.innerHTML = (t.fft_bins || []).map(v => `<div class="bar" style="height:${Math.min(100, v)}%"></div>`).join('');
+    }
+    setInterval(refresh, 1500);
+    refresh();
+  </script>
+</body>
+</html>
